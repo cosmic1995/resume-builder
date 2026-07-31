@@ -1,12 +1,46 @@
-# ResumeAI - ATS Optimized Resume Builder
+# Campaign — an end-to-end job search system
 
-![ResumeAI](https://img.shields.io/badge/ResumeAI-v1.0.0-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-A modern, AI-powered resume builder that helps you create ATS-optimized resumes that pass applicant tracking systems and land more interviews.
+Most job search tools stop at the document. In 2026 the document is not the
+bottleneck: 87% of applications are screened by AI before a human sees them, the
+applicant-to-interview rate has fallen from 1 in 7 to roughly **1 in 33**, and
+now that anyone can generate a polished application in seconds, polish itself
+stopped being a signal.
 
-## ✨ Features
+So this runs the whole campaign — **capture → evaluate → align → create →
+connect → follow up → track → strategy** — and is opinionated about where effort
+actually pays off. The evidence behind every one of those opinions is in
+[`docs/job-market-research-2026.md`](docs/job-market-research-2026.md), and the
+constants it produces live in one auditable file, [`src/lib/playbook.ts`](src/lib/playbook.ts).
+
+### The stages
+
+| Stage | What it does |
+|---|---|
+| **Capture** | Import a posting from a URL via schema.org `JobPosting` JSON-LD, falling back to HTML text. Many large employers block automated fetches — when that happens it says so and hands you to paste, which feeds every later stage identically. |
+| **Evaluate** | An honest **apply / stretch / skip** verdict against your real history, with every claimed strength tied to specific evidence. It will tell you not to apply. |
+| **Align** | Re-aims your existing experience at the posting, bullet by bullet. Claims it cannot ground in your history are reported as `unsupportedClaims` rather than asserted. |
+| **Create** | Cover letters, summaries and outreach in plain ATS-parseable text (no tables or graphics — parsers mis-categorize them). |
+| **Connect** | Referral paths as first-class data, tracking relationship *strength*: weak ties surface roles, strong ties convert them. |
+| **Follow up** | Auto-scheduled 7 business days after applying, capped at 3, always personalized — generic check-ins get ignored at the same rate as sending nothing. |
+| **Track** | A pipeline board with what each role needs next. |
+| **Strategy** | Your real conversion data graded against market baselines, plus a weekly plan that names what to stop doing. |
+
+### Design decisions worth knowing
+
+- **Local-first.** Your pipeline contains salary expectations, who you know, and
+  who rejected you. It lives in `localStorage` and never leaves the browser
+  except when you explicitly run an AI step. Supabase remains available for
+  users who opt into sync.
+- **Grounded generation.** Every prompt is instructed to work only from your
+  supplied material and to declare what it cannot support. A tool that helps you
+  sound more impressive than you can back up is helping you lose slowly.
+- **Degrades honestly.** No API key, a blocked posting, or a failed model call
+  each produce a specific, actionable message — never a silent wrong answer.
+
+## ✨ Resume tooling (also included)
 
 ### 🚀 Smart Resume Import
 - **Upload PDF/DOCX/TXT** - Drag & drop your existing resume
@@ -80,14 +114,25 @@ npm run dev
 
 ```
 resume-builder/
+├── docs/
+│   └── job-market-research-2026.md   # Evidence base for every product opinion
 ├── src/
 │   ├── app/
 │   │   ├── api/
+│   │   │   ├── jobs/import/  # Scrape or paste a posting
+│   │   │   ├── evaluate/     # Apply / stretch / skip verdict
+│   │   │   ├── align/        # Re-aim experience at a posting
+│   │   │   ├── generate/     # Documents and outreach
+│   │   │   ├── strategy/     # Weekly plan from your funnel
 │   │   │   ├── analyze/      # Job description analysis
 │   │   │   ├── optimize/     # AI content optimization
 │   │   │   ├── parse-resume/ # Resume text parsing
 │   │   │   ├── score/        # ATS scoring
 │   │   │   └── upload/       # File upload handling
+│   │   ├── pipeline/         # Tracker board + import
+│   │   ├── opportunity/[id]/ # Per-role workspace
+│   │   ├── strategy/         # Campaign dashboard
+│   │   ├── profile/          # Your history and evidence
 │   │   ├── builder/          # Resume builder page
 │   │   ├── scorer/           # ATS scorer page
 │   │   ├── layout.tsx
@@ -96,10 +141,16 @@ resume-builder/
 │   ├── components/
 │   │   └── ui/               # Reusable UI components
 │   ├── lib/
+│   │   ├── playbook.ts       # Research-derived constants (cadences, benchmarks)
+│   │   ├── store.ts          # Local-first campaign store
+│   │   ├── metrics.ts        # Pure funnel math
+│   │   ├── job-extract.ts    # JSON-LD + HTML posting extraction
+│   │   ├── ai-stages.ts      # Evaluate / align / generate / strategy prompts
 │   │   ├── gemini.ts         # Gemini API client
 │   │   ├── supabase.ts       # Supabase client
 │   │   └── utils.ts
 │   └── types/
+│       ├── job-search.ts     # Campaign domain model
 │       └── resume.ts         # TypeScript types
 ├── public/
 ├── package.json
@@ -110,6 +161,11 @@ resume-builder/
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
+| `/api/jobs/import` | POST | Fetch a posting by URL (JSON-LD first) or accept pasted text, then extract requirements |
+| `/api/evaluate` | POST | Apply / stretch / skip verdict with evidence-backed strengths and gaps |
+| `/api/align` | POST | Re-aim experience at a posting; flags unsupportable claims |
+| `/api/generate` | POST | Cover letters, summaries, referral asks, outreach, follow-ups |
+| `/api/strategy` | POST | Weekly plan computed from your real funnel |
 | `/api/upload` | POST | Upload and extract text from PDF/DOCX/TXT |
 | `/api/parse-resume` | POST | Parse resume text into structured data |
 | `/api/analyze` | POST | Analyze job description for keywords |
